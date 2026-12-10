@@ -97,7 +97,13 @@ bool HarnessOverlayWidget::isShortcutActive(int mods) const {
 	if (!module) return false;
 	if (module->toolArmed) return true;
 
+#ifdef USING_CARDINAL_NOT_RACK
+	// Cardinal has no real GLFW window (APP->window->win is NULL); its glfwGetKey() stub
+	// reads APP->event->heldKeys and ignores the window argument.
+	if (!APP || !APP->window) return false;
+#else
 	if (!APP || !APP->window || !APP->window->win) return false;
+#endif
 	GLFWwindow* win = APP->window->win;
 
 	auto isKeyDown = [&](int key) -> bool {
@@ -1441,6 +1447,41 @@ void HarnessOverlayWidget::onHover(const HoverEvent& e) {
 }
 
 void HarnessOverlayWidget::drawLayer(const DrawArgs& args, int layer) {
+#ifdef USING_CARDINAL_NOT_RACK
+	// Cardinal's RackWidget (Rack 2.4.1) stops at layer 2, where its CableContainer
+	// draws plugs and cables, so draw the harness and cut line there.
+	if (layer == 2)
+		layer = 3;
+	else if (layer == 3)
+		return;
+
+	// In Rack 2.4.1 the plugs are children of the CableWidget, so hiding a tied cable
+	// hides its plugs too (Rack 2.5+ keeps them in a separate container). Draw them here.
+	if (layer == 3 && APP && APP->scene && APP->scene->rack) {
+		std::vector<app::CableWidget*> hidden;
+		for (app::CableWidget* cw : APP->scene->rack->getCompleteCables()) {
+			if (!cw->isVisible())
+				hidden.push_back(cw);
+		}
+		if (!hidden.empty()) {
+			auto drawPlugs = [&](int plugLayer) {
+				for (app::CableWidget* cw : hidden) {
+					for (app::PlugWidget* p : {cw->outputPlug, cw->inputPlug}) {
+						widget::Widget* plug = reinterpret_cast<widget::Widget*>(p);
+						if (plug && args.clipBox.intersects(plug->box))
+							drawChild(plug, args, plugLayer);
+					}
+				}
+			};
+			// Same order as Rack's CableContainer: plug bodies, then plug lights untinted
+			drawPlugs(0);
+			nvgSave(args.vg);
+			nvgGlobalTint(args.vg, color::WHITE);
+			drawPlugs(1);
+			nvgRestore(args.vg);
+		}
+	}
+#endif
 	// Layer 3 is where RackWidget draws cables and plugs
 	if (layer != 3) {
 		TransparentWidget::drawLayer(args, layer);

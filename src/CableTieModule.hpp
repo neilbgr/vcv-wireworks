@@ -48,7 +48,24 @@ inline std::string formatKeyCombo(int key, int mods) {
 #endif
 
 	if (key > 0 && !isModifierKey(key)) {
+#ifdef USING_CARDINAL_NOT_RACK
+		// Cardinal's Rack SDK (2.4.1) has no widget::getKeyName(): name printable keys directly,
+		// everything else falls through to the named/numbered fallbacks below.
+		std::string kName;
+		if ((key >= GLFW_KEY_A && key <= GLFW_KEY_Z) || (key >= GLFW_KEY_0 && key <= GLFW_KEY_9))
+			kName = std::string(1, (char) key);
+		else if (key >= GLFW_KEY_F1 && key <= GLFW_KEY_F25)
+			kName = string::f("F%d", key - GLFW_KEY_F1 + 1);
+		else if (key != GLFW_KEY_SPACE) {
+			// Punctuation (",", "[", ...): Cardinal's glfwGetKeyName() names these.
+			const char* glfwName = glfwGetKeyName(key, 0);
+			if (glfwName) {
+				kName = glfwName;
+			}
+		}
+#else
 		std::string kName = widget::getKeyName(key);
+#endif
 		if (kName.empty()) {
 			if (key == GLFW_KEY_SPACE) kName = "Space";
 			else if (key == GLFW_KEY_TAB) kName = "Tab";
@@ -68,7 +85,15 @@ inline std::string formatKeyCombo(int key, int mods) {
 	return s;
 }
 
+#ifdef USING_CARDINAL_NOT_RACK
+// Cardinal's Rack SDK (2.4.1) keeps PlugWidget private to CableWidget.cpp, so it is an incomplete
+// type here. It derives only from widget::Widget (same fb -> TransformWidget child layout as Rack
+// 2.6), and only Widget members are used below.
+inline void setPlugRotation(app::PlugWidget* plugWidget, float angle) {
+	widget::Widget* plug = reinterpret_cast<widget::Widget*>(plugWidget);
+#else
 inline void setPlugRotation(app::PlugWidget* plug, float angle) {
+#endif
 	if (!plug || plug->children.empty()) return;
 	widget::FramebufferWidget* fb = dynamic_cast<widget::FramebufferWidget*>(plug->children.front());
 	if (!fb || fb->children.empty()) return;
