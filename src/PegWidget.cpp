@@ -8,6 +8,13 @@
 
 namespace CableTies {
 
+// Out-of-line definitions: built as C++11, static constexpr members are not inline, and
+// std::min/std::max take them by reference, which needs a definition without optimization.
+constexpr float PegModule::PEG_X;
+constexpr float PegModule::DEFAULT_TOP_PEG_Y;
+constexpr float PegModule::DEFAULT_BOT_PEG_Y;
+constexpr float PegModule::MIN_PEG_GAP;
+
 // Helper to find all PegWidgets currently in the rack
 static std::vector<PegWidget*> getAllPegWidgets() {
 	std::vector<PegWidget*> result;
